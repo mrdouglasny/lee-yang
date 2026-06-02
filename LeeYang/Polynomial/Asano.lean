@@ -153,7 +153,7 @@ theorem asanoContract_no_zero_of_polydisk_no_zero_A_zero
     ∀ t : ℂ, ‖t‖ < 1 → (asanoContract b).eval t ≠ 0 := by
   -- From h at (0, 0): b.eval 0 0 = D ≠ 0.
   have h00 := h 0 0 (by simp) (by simp)
-  simp only [Bilinear.eval_def, mul_zero, zero_mul, add_zero, zero_add] at h00
+  simp only [Bilinear.eval_def, mul_zero, add_zero, zero_add] at h00
   -- The contraction at any t: Q(t) = A · t + D = 0 · t + D = D ≠ 0.
   intro t _ht
   simp [asanoContract_eval, hA, h00]
@@ -210,7 +210,7 @@ via `polydisk_surj_mul_of_disk_lt_one`, give a `(z, w)` with
 `‖z‖, ‖w‖ < 1` and `zw = t₀`. Then `p(z, w) = A·t₀ + D = A·t₀ - A·t₀ = 0`,
 contradicting the polydisk hypothesis. -/
 theorem asanoContract_no_zero_of_polydisk_no_zero_bilinearOnly
-    (b : Bilinear ℂ) (hA : b.A ≠ 0) (hB : b.B = 0) (hC : b.C = 0)
+    (b : Bilinear ℂ) (_hA : b.A ≠ 0) (hB : b.B = 0) (hC : b.C = 0)
     (h : ∀ z w : ℂ, ‖z‖ < 1 → ‖w‖ < 1 → b.eval z w ≠ 0) :
     ∀ t : ℂ, ‖t‖ < 1 → (asanoContract b).eval t ≠ 0 := by
   intro t ht heq
@@ -256,7 +256,7 @@ theorem norm_D_ge_norm_B (b : Bilinear ℂ)
     (h : ∀ z w : ℂ, ‖z‖ < 1 → ‖w‖ < 1 → b.eval z w ≠ 0) :
     ‖b.B‖ ≤ ‖b.D‖ := by
   by_contra hlt
-  push_neg at hlt  -- hlt : ‖b.D‖ < ‖b.B‖
+  push Not at hlt  -- hlt : ‖b.D‖ < ‖b.B‖
   -- Choose z₀ = -D/B; then ‖z₀‖ = ‖D‖/‖B‖ < 1.
   have hB_ne : b.B ≠ 0 := by
     intro h0
@@ -282,7 +282,7 @@ theorem norm_D_ge_norm_C (b : Bilinear ℂ)
     (h : ∀ z w : ℂ, ‖z‖ < 1 → ‖w‖ < 1 → b.eval z w ≠ 0) :
     ‖b.C‖ ≤ ‖b.D‖ := by
   by_contra hlt
-  push_neg at hlt
+  push Not at hlt
   have hC_ne : b.C ≠ 0 := by
     intro h0
     rw [h0, norm_zero] at hlt
@@ -346,51 +346,197 @@ theorem asanoOptimalPhase_realign (b : Bilinear ℂ) :
 noncomputable def asanoQuadratic (b : Bilinear ℂ) (r : ℝ) : ℝ :=
   (‖b.B‖^2 - ‖b.A‖^2) * r^2 + (‖b.D‖^2 - ‖b.C‖^2) - 2 * r * ‖asanoK b‖
 
-/-! ### Steps 3-7 of Asano's main lemma (deferred)
+/-! ### Steps 3-7 of Asano's main lemma -/
 
-What remains: the key algebraic identity (Step 3), the polydisk-
-contradiction nonneg argument on `[0, 1)` (Step 4), continuity to
-`r = 1` (Step 5), the master inequality + case-split deriving
-`‖A‖ ≤ ‖D‖` (Step 6), and the final conclusion `Q` has no zero in
-the open disk (Step 7).
+/-- **Step 3 of Asano's main lemma**: the optimal phase turns the
+difference of two squared norms into the real quadratic `asanoQuadratic`. -/
+theorem asanoQuadratic_eq_norm_sq_diff (b : Bilinear ℂ) (r : ℝ) :
+    ‖b.B * (r : ℂ) * asanoOptimalPhase b + b.D‖^2
+      - ‖b.A * (r : ℂ) * asanoOptimalPhase b + b.C‖^2
+        = asanoQuadratic b r := by
+  set z₁ : ℂ := asanoOptimalPhase b with hz₁_def
+  let xB := b.B * (r : ℂ) * z₁
+  let xA := b.A * (r : ℂ) * z₁
+  have hz₁_norm : ‖z₁‖ = 1 := by
+    rw [hz₁_def]
+    exact asanoOptimalPhase_norm b
+  have hrealign : asanoK b * z₁ = (‖asanoK b‖ : ℂ) := by
+    rw [hz₁_def]
+    exact asanoOptimalPhase_realign b
+  have hBsq : Complex.normSq xB = ‖b.B‖^2 * r^2 := by
+    rw [Complex.normSq_eq_norm_sq]
+    dsimp [xB]
+    rw [norm_mul, norm_mul, Complex.norm_real, Real.norm_eq_abs, hz₁_norm, mul_one]
+    nlinarith [sq_abs r]
+  have hAsq : Complex.normSq xA = ‖b.A‖^2 * r^2 := by
+    rw [Complex.normSq_eq_norm_sq]
+    dsimp [xA]
+    rw [norm_mul, norm_mul, Complex.norm_real, Real.norm_eq_abs, hz₁_norm, mul_one]
+    nlinarith [sq_abs r]
+  have hDsq : Complex.normSq b.D = ‖b.D‖^2 := Complex.normSq_eq_norm_sq b.D
+  have hCsq : Complex.normSq b.C = ‖b.C‖^2 := Complex.normSq_eq_norm_sq b.C
+  have hcross :
+      (xB * starRingEnd ℂ b.D).re - (xA * starRingEnd ℂ b.C).re =
+        -r * ‖asanoK b‖ := by
+    have hcomplex :
+        xB * starRingEnd ℂ b.D - xA * starRingEnd ℂ b.C =
+          -(r : ℂ) * (asanoK b * z₁) := by
+      dsimp [xB, xA, asanoK]
+      ring
+    have h0 : (xB * starRingEnd ℂ b.D - xA * starRingEnd ℂ b.C).re =
+        -r * ‖asanoK b‖ := by
+      rw [hcomplex, hrealign]
+      simp
+    rw [Complex.sub_re] at h0
+    exact h0
+  change ‖xB + b.D‖^2 - ‖xA + b.C‖^2 = asanoQuadratic b r
+  rw [← Complex.normSq_eq_norm_sq (xB + b.D),
+    ← Complex.normSq_eq_norm_sq (xA + b.C)]
+  rw [Complex.normSq_add, Complex.normSq_add]
+  rw [hBsq, hAsq, hDsq, hCsq]
+  unfold asanoQuadratic
+  nlinarith
 
-**Plan (gemini 2026-06-02)**:
+/-- **Step 4 of Asano's main lemma**: the quadratic is nonnegative on
+`[0, 1)`, otherwise one can explicitly construct a zero in the open
+polydisk. -/
+theorem asanoQuadratic_nonneg_of_lt_one (b : Bilinear ℂ)
+    (h : ∀ z w : ℂ, ‖z‖ < 1 → ‖w‖ < 1 → b.eval z w ≠ 0)
+    {r : ℝ} (hr0 : 0 ≤ r) (hr1 : r < 1) :
+    0 ≤ asanoQuadratic b r := by
+  by_contra hnonneg
+  have hquad_neg : asanoQuadratic b r < 0 := by linarith
+  set z : ℂ := (r : ℂ) * asanoOptimalPhase b with hz_def
+  have hz_norm : ‖z‖ = r := by
+    rw [hz_def, norm_mul, Complex.norm_real, Real.norm_eq_abs,
+      asanoOptimalPhase_norm b, mul_one, abs_of_nonneg hr0]
+  have hz_lt : ‖z‖ < 1 := by
+    rw [hz_norm]
+    exact hr1
+  have hdiff := asanoQuadratic_eq_norm_sq_diff b r
+  have hdiff_z :
+      ‖b.B * z + b.D‖^2 - ‖b.A * z + b.C‖^2 = asanoQuadratic b r := by
+    rw [hz_def]
+    simpa [mul_assoc] using hdiff
+  have hsquares : ‖b.B * z + b.D‖^2 < ‖b.A * z + b.C‖^2 := by
+    nlinarith
+  have hnorm_lt : ‖b.B * z + b.D‖ < ‖b.A * z + b.C‖ :=
+    (sq_lt_sq₀ (norm_nonneg _) (norm_nonneg _)).mp hsquares
+  have hden_ne : b.A * z + b.C ≠ 0 := by
+    intro hzero
+    rw [hzero, norm_zero] at hnorm_lt
+    exact (not_lt_of_ge (norm_nonneg _)) hnorm_lt
+  set w : ℂ := -(b.B * z + b.D) / (b.A * z + b.C) with hw_def
+  have hw_lt : ‖w‖ < 1 := by
+    rw [hw_def, norm_div, norm_neg]
+    exact (div_lt_one (norm_pos_iff.mpr hden_ne)).mpr hnorm_lt
+  have hp_zero : b.eval z w = 0 := by
+    rw [Bilinear.eval_def, hw_def]
+    field_simp [hden_ne]
+    ring
+  exact h z w hz_lt hw_lt hp_zero
 
-* **Step 3 (key identity)**: with `z₁ := asanoOptimalPhase b`,
-  `‖B·r·z₁ + D‖² - ‖A·r·z₁ + C‖² = asanoQuadratic b r`. Algebraic;
-  expand each ‖·‖² via `Complex.norm_add_sq` (or analogous), use
-  `‖z₁‖ = 1` and `asanoOptimalPhase_realign` to fold the
-  cross-term into `-2r·‖K‖`.
+/-- **Step 5 of Asano's main lemma**: by continuity, the nonnegativity of
+`asanoQuadratic b` on `[0, 1)` extends to `r = 1`. -/
+theorem asanoQuadratic_nonneg_at_one (b : Bilinear ℂ)
+    (h : ∀ z w : ℂ, ‖z‖ < 1 → ‖w‖ < 1 → b.eval z w ≠ 0) :
+    0 ≤ asanoQuadratic b 1 := by
+  let f : ℝ → ℝ := fun r => asanoQuadratic b r
+  have hf_cont : Continuous f := by
+    dsimp [f, asanoQuadratic]
+    continuity
+  have htend :
+      Filter.Tendsto f (nhdsWithin (1 : ℝ) (Set.Ico 0 1)) (nhds (f 1)) :=
+    (hf_cont.continuousWithinAt).tendsto
+  have hnonneg_eventually :
+      ∀ᶠ r in nhdsWithin (1 : ℝ) (Set.Ico 0 1), 0 ≤ f r := by
+    filter_upwards [self_mem_nhdsWithin] with r hr
+    exact asanoQuadratic_nonneg_of_lt_one b h hr.1 hr.2
+  haveI : (nhdsWithin (1 : ℝ) (Set.Ico 0 1)).NeBot := by
+    rw [← mem_closure_iff_nhdsWithin_neBot]
+    rw [closure_Ico (by norm_num : (0 : ℝ) ≠ 1)]
+    exact ⟨by norm_num, by norm_num⟩
+  exact ge_of_tendsto htend hnonneg_eventually
 
-* **Step 4 (nonneg on [0, 1))**: by contradiction. Suppose
-  `asanoQuadratic b r < 0` for some `r ∈ [0, 1)`. Then
-  `‖B·r·z₁ + D‖ < ‖A·r·z₁ + C‖` (using Step 3, and the squared
-  inequality is strict). So `A·r·z₁ + C ≠ 0`. Define
-  `z := r·z₁, w := -(B·z + D)/(A·z + C)`. Then `‖z‖ = r < 1` and
-  `‖w‖ < 1`, and `b.eval z w = (Az + C)·w + (Bz + D) = -(Bz+D) + (Bz+D) = 0`,
-  contradicting the polydisk hypothesis.
+/-- Real arithmetic core of Step 6. This is the case split on
+`a*c ≤ b*d` after the reverse triangle inequality has converted the
+complex estimate into real inequalities. -/
+private theorem asano_norm_A_le_norm_D_real {a b c d k : ℝ}
+    (hb : 0 ≤ b) (hd : 0 ≤ d) (hbd : b ≤ d) (hcd : c ≤ d)
+    (hmaster : a^2 + c^2 + 2 * k ≤ b^2 + d^2)
+    (hk : |a * c - b * d| ≤ k) :
+    a ≤ d := by
+  by_contra hnot
+  have hda : d < a := by linarith
+  by_cases hcase : a * c ≤ b * d
+  · have habs : |a * c - b * d| = b * d - a * c := by
+      rw [abs_of_nonpos (sub_nonpos.mpr hcase)]
+      ring
+    have hk' : b * d - a * c ≤ k := by rwa [← habs]
+    have hsq : (a - c)^2 ≤ (d - b)^2 := by nlinarith
+    have hdb_nonneg : 0 ≤ d - b := by linarith
+    have hadc : a - c ≤ d - b := le_of_sq_le_sq hsq hdb_nonneg
+    have hbc : b < c := by linarith
+    have hcpos : 0 < c := by linarith
+    have hdac : d * c < a * c := mul_lt_mul_of_pos_right hda hcpos
+    have hbdc : b * d ≤ c * d := mul_le_mul_of_nonneg_right (le_of_lt hbc) hd
+    have hbdac : b * d < a * c := by nlinarith
+    exact (not_lt_of_ge hcase) hbdac
+  · have hcase' : b * d < a * c := by nlinarith
+    have habs : |a * c - b * d| = a * c - b * d := by
+      rw [abs_of_nonneg (sub_nonneg.mpr (le_of_lt hcase'))]
+    have hk' : a * c - b * d ≤ k := by rwa [← habs]
+    have hsq : (a + c)^2 ≤ (b + d)^2 := by nlinarith
+    have hbd_nonneg : 0 ≤ b + d := by linarith
+    have hacbd : a + c ≤ b + d := le_of_sq_le_sq hsq hbd_nonneg
+    have hxd_le_y : a - d ≤ b - c := by linarith
+    have hprod : (a - d) * c ≤ (b - c) * d := by
+      have h1 : (a - d) * c ≤ (a - d) * d := by
+        exact mul_le_mul_of_nonneg_left hcd (by linarith)
+      have h2 : (a - d) * d ≤ (b - c) * d := by
+        exact mul_le_mul_of_nonneg_right hxd_le_y hd
+      linarith
+    nlinarith
 
-* **Step 5 (continuity to r = 1)**: `asanoQuadratic b` is a real
-  polynomial in `r`, hence continuous; `≥ 0` on `[0, 1)` and
-  continuity at `r = 1` give `asanoQuadratic b 1 ≥ 0`, the
-  **master inequality** `‖B‖² + ‖D‖² ≥ ‖A‖² + ‖C‖² + 2·‖K‖`.
+/-- Reverse triangle estimate for `asanoK`. -/
+theorem asanoK_abs_norm_mul_sub_le (b : Bilinear ℂ) :
+    |‖b.A‖ * ‖b.C‖ - ‖b.B‖ * ‖b.D‖| ≤ ‖asanoK b‖ := by
+  simpa [asanoK, norm_mul, Complex.norm_conj] using
+    (abs_norm_sub_norm_le (b.A * starRingEnd ℂ b.C) (b.B * starRingEnd ℂ b.D))
 
-* **Step 6 (case-split)**: assume `‖A‖ > ‖D‖` for contradiction. By
-  the reverse triangle inequality on `K`, `‖K‖ ≥ |‖A‖·‖C‖ - ‖B‖·‖D‖|`.
-  Case A (`‖A‖·‖C‖ ≤ ‖B‖·‖D‖`): the master inequality becomes
-  `(‖D‖ - ‖B‖)² ≥ (‖A‖ - ‖C‖)²`; with `‖D‖ ≥ ‖B‖` (Step 1), take
-  square roots, substitute `‖A‖ = ‖D‖ + x` (x > 0), derive
-  `‖C‖ > ‖B‖`, so `‖A‖·‖C‖ > ‖B‖·‖D‖`, contradicting Case A.
-  Case B (`‖A‖·‖C‖ > ‖B‖·‖D‖`): symmetric algebraic manipulation
-  derives `‖C‖ > ‖D‖`, contradicting Step 1.
+/-- **Step 6 of Asano's main lemma**: the preceding estimates force
+`‖A‖ ≤ ‖D‖`. -/
+theorem norm_A_le_norm_D_of_polydisk_no_zero (b : Bilinear ℂ)
+    (h : ∀ z w : ℂ, ‖z‖ < 1 → ‖w‖ < 1 → b.eval z w ≠ 0) :
+    ‖b.A‖ ≤ ‖b.D‖ := by
+  have hDB : ‖b.B‖ ≤ ‖b.D‖ := norm_D_ge_norm_B b h
+  have hDC : ‖b.C‖ ≤ ‖b.D‖ := norm_D_ge_norm_C b h
+  have hquad : 0 ≤ asanoQuadratic b 1 := asanoQuadratic_nonneg_at_one b h
+  have hmaster :
+      ‖b.A‖^2 + ‖b.C‖^2 + 2 * ‖asanoK b‖ ≤ ‖b.B‖^2 + ‖b.D‖^2 := by
+    unfold asanoQuadratic at hquad
+    nlinarith
+  exact asano_norm_A_le_norm_D_real (norm_nonneg b.B) (norm_nonneg b.D)
+    hDB hDC hmaster (asanoK_abs_norm_mul_sub_le b)
 
-* **Step 7 (conclusion)**: `‖A‖ ≤ ‖D‖`. If `Q(t₀) = 0` with `‖t₀‖ < 1`:
-  if `A = 0`, then `D = 0`, but `b.eval 0 0 = D ≠ 0` (polydisk
-  at origin), contradiction. If `A ≠ 0`, then `t₀ = -D/A` and
-  `‖t₀‖ = ‖D‖/‖A‖ ≥ 1` (from `‖A‖ ≤ ‖D‖`), contradicting `‖t₀‖ < 1`.
-
-Estimated scope: ~150-250 lines, dominated by Step 3 (algebraic
-expansion of `‖·‖²` with the optimal-phase realignment) and Step 6
-(case-split). -/
+/-- **Asano's main lemma**: if a bilinear polynomial has no zero in the
+open unit polydisk, then its Asano contraction has no zero in the open
+unit disk. -/
+theorem asanoContract_no_zero_of_polydisk_no_zero (b : Bilinear ℂ)
+    (h : ∀ z w : ℂ, ‖z‖ < 1 → ‖w‖ < 1 → b.eval z w ≠ 0) :
+    ∀ t : ℂ, ‖t‖ < 1 → (asanoContract b).eval t ≠ 0 := by
+  by_cases hA : b.A = 0
+  · exact asanoContract_no_zero_of_polydisk_no_zero_A_zero b hA h
+  · intro t ht hzero
+    rw [asanoContract_eval] at hzero
+    have hAD : ‖b.A‖ ≤ ‖b.D‖ := norm_A_le_norm_D_of_polydisk_no_zero b h
+    have hApos : 0 < ‖b.A‖ := norm_pos_iff.mpr hA
+    have hD : b.D = -(b.A * t) := by linear_combination hzero
+    have hnormD : ‖b.D‖ = ‖b.A‖ * ‖t‖ := by
+      rw [hD, norm_neg, norm_mul]
+    have hone_le : 1 ≤ ‖t‖ := by
+      rw [hnormD] at hAD
+      nlinarith
+    exact (not_lt_of_ge hone_le) ht
 
 end Polynomial
