@@ -301,4 +301,96 @@ theorem norm_D_ge_norm_C (b : Bilinear ℂ)
     ring
   exact h 0 w₀ hz_lt hw_lt hp_zero
 
+/-! ## Steps 2-5: optimal phase and master inequality -/
+
+/-- The "phase parameter" for Asano's lemma: `K := A·C̄ - B·D̄`.
+The optimal phase `z₁` is chosen to align `K·z₁` with `‖K‖` on the
+positive real axis. -/
+noncomputable def asanoK (b : Bilinear ℂ) : ℂ :=
+  b.A * (starRingEnd ℂ b.C) - b.B * (starRingEnd ℂ b.D)
+
+/-- The optimal phase `z₁` (Step 2): a complex number with `‖z₁‖ = 1`
+such that `Re(K · z₁) = ‖K‖`. If `K = 0`, take `z₁ = 1`; else take
+`z₁ = K̄ / ‖K‖`. -/
+noncomputable def asanoOptimalPhase (b : Bilinear ℂ) : ℂ :=
+  if asanoK b = 0 then 1 else starRingEnd ℂ (asanoK b) / (‖asanoK b‖ : ℂ)
+
+theorem asanoOptimalPhase_norm (b : Bilinear ℂ) :
+    ‖asanoOptimalPhase b‖ = 1 := by
+  unfold asanoOptimalPhase
+  split_ifs with hK
+  · simp
+  · have hKpos : 0 < ‖asanoK b‖ := norm_pos_iff.mpr hK
+    rw [norm_div, Complex.norm_real, Real.norm_eq_abs, abs_of_pos hKpos,
+      Complex.norm_conj, div_self hKpos.ne']
+
+theorem asanoOptimalPhase_realign (b : Bilinear ℂ) :
+    asanoK b * asanoOptimalPhase b = (‖asanoK b‖ : ℂ) := by
+  unfold asanoOptimalPhase
+  split_ifs with hK
+  · simp [hK]
+  · have hKpos : 0 < ‖asanoK b‖ := norm_pos_iff.mpr hK
+    have hKne_C : (‖asanoK b‖ : ℂ) ≠ 0 := by exact_mod_cast hKpos.ne'
+    rw [mul_div_assoc', Complex.mul_conj]
+    have heq : (Complex.normSq (asanoK b) : ℂ) = (‖asanoK b‖ : ℂ) * (‖asanoK b‖ : ℂ) := by
+      have h : Complex.normSq (asanoK b) = ‖asanoK b‖ ^ 2 :=
+        Complex.normSq_eq_norm_sq _
+      rw [h]
+      push_cast
+      ring
+    rw [heq]
+    field_simp
+
+/-- The 1D real quadratic in `r` from the Asano proof:
+`f(r) := (‖B‖² - ‖A‖²)·r² + (‖D‖² - ‖C‖²) - 2r·‖K‖`. -/
+noncomputable def asanoQuadratic (b : Bilinear ℂ) (r : ℝ) : ℝ :=
+  (‖b.B‖^2 - ‖b.A‖^2) * r^2 + (‖b.D‖^2 - ‖b.C‖^2) - 2 * r * ‖asanoK b‖
+
+/-! ### Steps 3-7 of Asano's main lemma (deferred)
+
+What remains: the key algebraic identity (Step 3), the polydisk-
+contradiction nonneg argument on `[0, 1)` (Step 4), continuity to
+`r = 1` (Step 5), the master inequality + case-split deriving
+`‖A‖ ≤ ‖D‖` (Step 6), and the final conclusion `Q` has no zero in
+the open disk (Step 7).
+
+**Plan (gemini 2026-06-02)**:
+
+* **Step 3 (key identity)**: with `z₁ := asanoOptimalPhase b`,
+  `‖B·r·z₁ + D‖² - ‖A·r·z₁ + C‖² = asanoQuadratic b r`. Algebraic;
+  expand each ‖·‖² via `Complex.norm_add_sq` (or analogous), use
+  `‖z₁‖ = 1` and `asanoOptimalPhase_realign` to fold the
+  cross-term into `-2r·‖K‖`.
+
+* **Step 4 (nonneg on [0, 1))**: by contradiction. Suppose
+  `asanoQuadratic b r < 0` for some `r ∈ [0, 1)`. Then
+  `‖B·r·z₁ + D‖ < ‖A·r·z₁ + C‖` (using Step 3, and the squared
+  inequality is strict). So `A·r·z₁ + C ≠ 0`. Define
+  `z := r·z₁, w := -(B·z + D)/(A·z + C)`. Then `‖z‖ = r < 1` and
+  `‖w‖ < 1`, and `b.eval z w = (Az + C)·w + (Bz + D) = -(Bz+D) + (Bz+D) = 0`,
+  contradicting the polydisk hypothesis.
+
+* **Step 5 (continuity to r = 1)**: `asanoQuadratic b` is a real
+  polynomial in `r`, hence continuous; `≥ 0` on `[0, 1)` and
+  continuity at `r = 1` give `asanoQuadratic b 1 ≥ 0`, the
+  **master inequality** `‖B‖² + ‖D‖² ≥ ‖A‖² + ‖C‖² + 2·‖K‖`.
+
+* **Step 6 (case-split)**: assume `‖A‖ > ‖D‖` for contradiction. By
+  the reverse triangle inequality on `K`, `‖K‖ ≥ |‖A‖·‖C‖ - ‖B‖·‖D‖|`.
+  Case A (`‖A‖·‖C‖ ≤ ‖B‖·‖D‖`): the master inequality becomes
+  `(‖D‖ - ‖B‖)² ≥ (‖A‖ - ‖C‖)²`; with `‖D‖ ≥ ‖B‖` (Step 1), take
+  square roots, substitute `‖A‖ = ‖D‖ + x` (x > 0), derive
+  `‖C‖ > ‖B‖`, so `‖A‖·‖C‖ > ‖B‖·‖D‖`, contradicting Case A.
+  Case B (`‖A‖·‖C‖ > ‖B‖·‖D‖`): symmetric algebraic manipulation
+  derives `‖C‖ > ‖D‖`, contradicting Step 1.
+
+* **Step 7 (conclusion)**: `‖A‖ ≤ ‖D‖`. If `Q(t₀) = 0` with `‖t₀‖ < 1`:
+  if `A = 0`, then `D = 0`, but `b.eval 0 0 = D ≠ 0` (polydisk
+  at origin), contradiction. If `A ≠ 0`, then `t₀ = -D/A` and
+  `‖t₀‖ = ‖D‖/‖A‖ ≥ 1` (from `‖A‖ ≤ ‖D‖`), contradicting `‖t₀‖ < 1`.
+
+Estimated scope: ~150-250 lines, dominated by Step 3 (algebraic
+expansion of `‖·‖²` with the optimal-phase realignment) and Step 6
+(case-split). -/
+
 end Polynomial
