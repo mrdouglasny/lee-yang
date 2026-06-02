@@ -11,7 +11,7 @@ weak.linter.mathlibStandardSet = true
 [[require]]
 name = "mathlib"
 scope = "leanprover-community"
-rev = "master"
+rev = "v4.30.0"
 
 [[lean_lib]]
 name = "LeeYang"
