@@ -46,9 +46,28 @@ formalized here, all of which would be natural downstream uses:
 
 ## Status
 
-**Scoping / planning phase** (2026-05-31). See [PLAN.md](PLAN.md) for
-the proposed file structure and discharge order. No declarations
-proved yet.
+**Phase 1 polynomial side complete** (2026-06-02). The
+`LeeYang/Polynomial/` directory is sorry-free and axiom-free; the
+master Asano theorem and its multivariate iteration are landed and
+ready to feed the measure-theoretic side.
+
+| File | Lines | Contents |
+|---|---|---|
+| `Polynomial/RealZeros.lean` | 293 | `Polynomial.NewmanClass` (univariate, zeros on the imaginary axis) + closures `mul`, `const_mul`, `map_starRingEnd`; derived `Polynomial.RealZeros`, `Polynomial.LeeYangCircle`; `MvPolynomial.IsPolydiskZeroFree` + closures `mul`, `const_mul`, `rename` (under injective relabelings). |
+| `Polynomial/Asano.lean` | 749 | `Polynomial.Bilinear` record, univariate `asanoContract`, polydisk-to-disk surjectivity sub-lemma, **master Asano theorem** `asanoContract_no_zero_of_polydisk_no_zero` (polydisk-zero-free ⟹ disk-zero-free for the contraction), `MvPolynomial.embedUnivariate` / `applySingleAsanoContract` / `asanoContractInPlace` (single-edge multivariate contractions, fixed-index variant), and `iteratedAsano` (foldr over a list of `(vertex, bilinear)` steps) with the preservation theorem `iteratedAsano_isPolydiskZeroFree`. |
+
+**Counts**: 2 files, 1042 lines, **0 sorries, 0 axioms**.
+
+**Next deliverables** (per [PLAN.md](PLAN.md)):
+
+1. `Measure/Newman.lean` — `MeasureTheory.Measure.IsLeeYang` + projection
+   lemma + Newman MGF Gaussian-domination inequality (**the pphi2
+   Layer A consumer**; ~400-700 lines estimated).
+2. `Measure/GriffithsSimon.lean` — Ising → continuous-spin Lee-Yang via
+   Asano-rescaled binary approximation + Hurwitz's theorem
+   (~400-500 lines).
+3. (Optional Phase 1.5) `Polynomial/HeilmannLieb.lean` — matching
+   polynomials of finite graphs are in Newman's class.
 
 ## Why a standalone repo
 

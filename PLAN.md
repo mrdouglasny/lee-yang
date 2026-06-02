@@ -62,53 +62,78 @@ zero-region results vs. probabilistic measure / MGF results).
 
 ## Phase 1 — minimum viable foundation (target ~1500-2500 lines)
 
-### `LeeYang/Polynomial/RealZeros.lean` (~400-700 lines)
+### `LeeYang/Polynomial/RealZeros.lean` — **DONE** (293 lines, 0 sorries, 0 axioms)
 
-The polynomial-class definitions and basic closure properties.
-**Lead with `NewmanClass`** (zeros on the imaginary axis) since that is
-what `Measure/Newman.lean` and the pphi2 application consume; derive
-the Lee-Yang circle view via Cayley transform as a downstream lemma,
-not as the primary definition. This minimizes the Möbius / rational-
-function bookkeeping (cited by the vet as a Mathlib-bordering risk).
+The polynomial-class definitions and basic closure properties. Lead
+with `NewmanClass` (zeros on the imaginary axis), since that is what
+`Measure/Newman.lean` and the pphi2 application consume.
 
-* `Polynomial.NewmanClass` — primary: polynomials with zeros only on
-  the imaginary axis (equivalently: in the closed left half-plane
-  after the real-Newman ↔ complex-Newman bridge).
-* `Polynomial.LeeYangCircle` — polynomials over `ℂ` with all zeros on
-  `{|z| = 1}` (original Lee-Yang shape); defined as a derived view
-  via Cayley.
-* `Polynomial.RealZeros` — polynomials over `ℝ` with all zeros real
-  (the bridge from Newman class via `iy → x`).
-* Closure under: scaling, reciprocal, **multiplication**, complex
-  conjugation, derivative (where applicable).
-* Connection lemmas: Hurwitz ↔ Newman ↔ Lee-Yang via Cayley / Möbius
-  transforms — built **only where needed**.
-* If Mathlib has `Polynomial.Hurwitz` material, cite + extend; if not,
-  define here and PR upstream later.
+**Landed:**
 
-### `LeeYang/Polynomial/Asano.lean` (~400-800 lines)
+* `Polynomial.NewmanClass` — univariate, zeros on the imaginary axis.
+  Closures: `mul`, `const_mul`, `map_starRingEnd`. Equivalent formulation
+  `iff_roots` over the `roots` multiset.
+* `Polynomial.RealZeros` — `ℝ[X]` analogue; nonzero with every complex
+  root real after complexification. Closures: `mul`, `const_mul`.
+* `Polynomial.LeeYangCircle` — `ℂ[X]` view: zeros on the unit circle.
+  Stated as a thin predicate; the Cayley-Möbius bridge to `NewmanClass`
+  is deferred (not on any current critical path).
+* `MvPolynomial.IsPolydiskZeroFree` — multivariate analogue: nonzero
+  with no zero on the open unit polydisk. Closures: `mul`, `const_mul`,
+  `rename` (under injective relabelings).
 
-Asano contractions and the closure theorem. **`iteratedAsano` lives at
-the level of arbitrary finite simple graphs with edge weights** (per
-deep-think vet — proof is by induction on the edge set; the rectangular-
-lattice topology with periodic boundary conditions falls out as a trivial
-instance and does *not* require cycle-by-cycle bookkeeping). Specializing
-to the rectangular grid in this repo would pollute a general-purpose
-library with pphi2 topology.
+**Deferred:**
 
-* `Polynomial.asanoContract` — the operation `D + (A+B+C)t` on a
-  bilinear `Aw + Bz + Cwz + D`. Multivariate generalization.
-* `Polynomial.asanoContract_preserves_zeroRegion` — Asano's main
-  lemma: contraction of a polynomial with zeros outside a polydisk
-  has zeros outside the corresponding region.
-* `Polynomial.iteratedAsano` over `SimpleGraph V` with edge-weighting
-  `V → V → ℝ` (ferromagnetic — non-negative coupling) — gives the
-  Lee-Yang theorem for products of Newman-class single-site factors
-  on an arbitrary graph. **No specialization to specific lattices.**
-* `Polynomial.iteratedAsano_no_pbc_obstruction` (optional documentation
-  lemma) — note that periodic boundary conditions / cycles in the
-  graph don't affect the conclusion: Asano operates edge-by-edge and
-  the zero-free regions are preserved regardless of cycle structure.
+* Cayley-Möbius bridge `NewmanClass ↔ LeeYangCircle` — needed only if
+  a downstream consumer wants to work in the unit-circle picture.
+* Reciprocal and derivative closures — defer until a consumer asks.
+
+### `LeeYang/Polynomial/Asano.lean` — **DONE** (749 lines, 0 sorries, 0 axioms)
+
+Asano contractions and the closure theorem, plus a list-based iterator.
+The graph-theoretic `SimpleGraph` framing in the original plan was
+replaced by a simpler **list-of-edges** fold (with the graph version
+recoverable as `G.edgeFinset.toList`); this avoids dependent-type
+bookkeeping while exposing the same mathematical content.
+
+**Landed:**
+
+* `Polynomial.Bilinear R` — structure for `A·zw + B·z + C·w + D` with
+  `eval`, `IsSymmetric`, `eval_symm`.
+* `Polynomial.asanoContract : Bilinear R → R[X]` — `C A · X + C D`;
+  `asanoContract_eval` computes `A · t + D`.
+* `polydisk_surj_mul_of_disk_lt_one` — analytic sub-lemma: any
+  `c : ℂ` with `‖c‖ < 1` is `z · w` with `‖z‖, ‖w‖ < 1`.
+* Pre-cases: `asanoContract_no_zero_of_polydisk_no_zero_A_zero`,
+  `asanoContract_no_zero_of_polydisk_no_zero_bilinearOnly`.
+* `asanoK`, `asanoOptimalPhase` (+ `_norm`, `_realign`),
+  `asanoQuadratic`, with steps 3-7 lemmas
+  (`asanoQuadratic_eq_norm_sq_diff`, `asanoQuadratic_nonneg_of_lt_one`,
+  `asanoQuadratic_nonneg_at_one`, `asanoK_abs_norm_mul_sub_le`,
+  `norm_A_le_norm_D_of_polydisk_no_zero`).
+* **Master Asano theorem** `asanoContract_no_zero_of_polydisk_no_zero`
+  — polydisk-zero-free `Bilinear ℂ` ⟹ disk-zero-free univariate
+  contraction.
+* `MvPolynomial.embedUnivariate` — lift `(MvPolynomial σ ℂ)[X]` into
+  `MvPolynomial (σ ⊕ Unit) ℂ`.
+* `MvPolynomial.applySingleAsanoContract` + preservation theorem —
+  single-edge step at the type-growing index set `σ ⊕ Unit`.
+* `MvPolynomial.asanoContractInPlace u b` + preservation theorem —
+  in-place variant at fixed index set `σ`, with the fresh slot renamed
+  to a designated vertex `u : σ`.
+* `MvPolynomial.iteratedAsano steps` — pure foldr product over a list
+  of `(vertex, bilinear)` steps; stays at fixed `σ`.
+* `MvPolynomial.iteratedAsano_isPolydiskZeroFree` — induction on the
+  list using `IsPolydiskZeroFree.mul`.
+
+**Deferred:**
+
+* `SimpleGraph V` packaging (`iteratedAsano_for_graph` corollary using
+  `G.edgeFinset.toList`) — straightforward wrapper; defer until a
+  consumer needs it.
+* Type-growing `iteratedAsano` over `σ ⊕ Unit^k` — kept as an
+  alternative formulation noted in the file docstring; the in-place
+  version is sufficient for current consumers.
 
 ### `LeeYang/Measure/Newman.lean` (~400-700 lines, bumped from 300-500)
 
@@ -195,20 +220,21 @@ Once Phase 1 lands and the import surface is stable:
 3. Open issues / draft adoption for gibbs-variational and lgt as their
    maintainers want.
 
-## Phase-1 total scope (revised post-vet)
+## Phase-1 total scope (revised post-vet, with actuals)
 
-| File | Lines |
-|---|---|
-| `Polynomial/RealZeros.lean` | 400-700 |
-| `Polynomial/Asano.lean` | 400-800 |
-| `Measure/Newman.lean` | **400-700** (was 300-500; multivariate IsLeeYang + projection lemma) |
-| `Measure/GriffithsSimon.lean` | 400-500 |
-| **Subtotal** | **~1600-2700** (was ~1500-2500) |
-| (Optional `HeilmannLieb.lean`) | (300-500) |
+| File | Estimated | Actual | Status |
+|---|---|---|---|
+| `Polynomial/RealZeros.lean` | 400-700 | **293** | DONE 2026-06-02 |
+| `Polynomial/Asano.lean` | 400-800 | **749** | DONE 2026-06-02 |
+| `Measure/Newman.lean` | 400-700 | — | not started |
+| `Measure/GriffithsSimon.lean` | 400-500 | — | not started |
+| **Subtotal so far** | — | **1042** | 2/4 files |
+| (Optional `HeilmannLieb.lean`) | 300-500 | — | deferred |
 
-Wall-clock estimate (per the project's calibrated formalization
-heuristic): **~3-5 weeks** for Phase 1 if owned by one person familiar
-with the math; faster as a focused workstream.
+Wall-clock so far: polynomial side (~2 files, 1042 lines, 8 commits)
+landed in **2 days active** (2026-05-31 → 2026-06-02), well inside the
+calibrated formalization heuristic. Remaining measure-side estimated
+~1-2 weeks active.
 
 ## Risks / unknowns (refined post-vet)
 
