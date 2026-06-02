@@ -540,3 +540,82 @@ theorem asanoContract_no_zero_of_polydisk_no_zero (b : Bilinear ℂ)
     exact (not_lt_of_ge hone_le) ht
 
 end Polynomial
+
+/-!
+## Multivariate single-edge Asano contraction
+
+We lift the univariate Asano contraction to multivariate polynomials, so that
+later we can iterate it edge-by-edge over a graph.
+
+`embedUnivariate` injects a univariate polynomial over `MvPolynomial σ ℂ` into
+`MvPolynomial (σ ⊕ Unit) ℂ` by sending coefficients via `rename Sum.inl` and the
+formal variable to `X (Sum.inr ())`.
+
+`applySingleAsanoContract` then applies the univariate Asano contraction to a
+`Bilinear` over multivariate-polynomial coefficients and re-embeds the result.
+-/
+namespace MvPolynomial
+
+open Polynomial
+
+variable {σ : Type*}
+
+/-- Embed a univariate polynomial over `MvPolynomial σ ℂ` into
+`MvPolynomial (σ ⊕ Unit) ℂ`. -/
+noncomputable def embedUnivariate (p : (MvPolynomial σ ℂ)[X]) :
+    MvPolynomial (σ ⊕ Unit) ℂ :=
+  Polynomial.eval₂ (MvPolynomial.rename (Sum.inl)).toRingHom
+    (MvPolynomial.X (Sum.inr ())) p
+
+/-- Apply the Asano contraction to a multivariate bilinear, then re-embed. -/
+noncomputable def applySingleAsanoContract (b : Polynomial.Bilinear (MvPolynomial σ ℂ)) :
+    MvPolynomial (σ ⊕ Unit) ℂ :=
+  embedUnivariate (σ := σ) (Polynomial.asanoContract b)
+
+/-- **Single-edge Asano contraction preserves polydisk zero-freeness.** Given a
+multivariate `Bilinear` factor whose bilinear evaluation is zero-free over the
+unit polydisk (in the σ-coordinates plus the two bilinear variables), the
+contracted multivariate polynomial in `σ ⊕ Unit` is polydisk-zero-free. -/
+theorem applySingleAsanoContract_preserves_zero_free
+    (b : Polynomial.Bilinear (MvPolynomial σ ℂ))
+    (h : ∀ x : σ → ℂ, (∀ i, ‖x i‖ < 1) →
+      ∀ z w : ℂ, ‖z‖ < 1 → ‖w‖ < 1 →
+        eval x (Polynomial.Bilinear.eval b (MvPolynomial.C z) (MvPolynomial.C w)) ≠ 0) :
+    IsPolydiskZeroFree (applySingleAsanoContract (σ := σ) b) := by
+  classical
+  have hval : ∀ y : (σ ⊕ Unit) → ℂ, (∀ i, ‖y i‖ < 1) →
+      eval y (applySingleAsanoContract (σ := σ) b) ≠ 0 := by
+    intro y hy
+    set x : σ → ℂ := fun i => y (Sum.inl i)
+    have hx : ∀ i, ‖x i‖ < 1 := by intro i; simpa [x] using hy (Sum.inl i)
+    set t : ℂ := y (Sum.inr ())
+    have ht : ‖t‖ < 1 := by simpa [t] using hy (Sum.inr ())
+    let bx : Polynomial.Bilinear ℂ :=
+      { A := eval x b.A, B := eval x b.B, C := eval x b.C, D := eval x b.D }
+    have hbx : ∀ z w : ℂ, ‖z‖ < 1 → ‖w‖ < 1 → bx.eval z w ≠ 0 := by
+      intro z w hz hw
+      have hzw := h x hx z w hz hw
+      simpa [Polynomial.Bilinear.eval, eval_mul, eval_add, eval_C] using hzw
+    have hzfree : (Polynomial.asanoContract bx).eval t ≠ 0 :=
+      Polynomial.asanoContract_no_zero_of_polydisk_no_zero bx hbx t ht
+    have hxeq : (fun i => y (Sum.inl i)) = (y ∘ Sum.inl) := rfl
+    have key : eval y (applySingleAsanoContract (σ := σ) b) =
+        (Polynomial.asanoContract bx).eval t := by
+      unfold applySingleAsanoContract embedUnivariate Polynomial.asanoContract
+      simp only [Polynomial.eval₂_add, Polynomial.eval₂_mul, Polynomial.eval₂_C,
+        Polynomial.eval₂_X, Polynomial.eval_add, Polynomial.eval_mul,
+        Polynomial.eval_C, Polynomial.eval_X, AlgHom.toRingHom_eq_coe,
+        RingHom.coe_coe, eval_add, eval_mul, eval_X, eval_rename]
+      show eval (y ∘ Sum.inl) b.A * y (Sum.inr ()) + eval (y ∘ Sum.inl) b.D
+        = bx.A * t + bx.D
+      rfl
+    simpa [key] using hzfree
+  have hne : applySingleAsanoContract (σ := σ) b ≠ 0 := by
+    intro hzero
+    let y0 : (σ ⊕ Unit) → ℂ := fun _ => 0
+    have hy0 : ∀ i, ‖y0 i‖ < 1 := by intro i; simp [y0]
+    have := hval y0 hy0
+    simp [hzero] at this
+  exact ⟨hne, hval⟩
+
+end MvPolynomial

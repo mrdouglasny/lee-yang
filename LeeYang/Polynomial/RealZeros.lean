@@ -9,6 +9,8 @@ import Mathlib.Algebra.Polynomial.Basic
 import Mathlib.Algebra.Polynomial.AlgebraMap
 import Mathlib.Algebra.Star.BigOperators
 import Mathlib.Analysis.Complex.Basic
+import Mathlib.Algebra.MvPolynomial.Eval
+import Mathlib.Algebra.MvPolynomial.Rename
 
 /-!
 # Lee-Yang polynomial classes
@@ -219,3 +221,73 @@ def LeeYangCircle (p : ℂ[X]) : Prop :=
   p ≠ 0 ∧ ∀ z : ℂ, p.IsRoot z → ‖z‖ = 1
 
 end Polynomial
+
+/-!
+## Multivariate zero-free on the unit polydisk
+
+We generalize the univariate "no zeros in the open unit disk" property to
+multivariate polynomials: a polynomial `P : MvPolynomial σ ℂ` is
+`IsPolydiskZeroFree` if it is nonzero and for every point `x : σ → ℂ` with
+all coordinates in the open unit disk, `P` does not vanish at `x`.
+
+This is the multivariate stability notion preserved by the Asano contraction
+steps carried out in `LeeYang.Polynomial.Asano`.
+-/
+namespace MvPolynomial
+
+open scoped BigOperators
+
+/-- A multivariate polynomial over `ℂ` is **polydisk-zero-free** if it is nonzero
+and it has no zeros on the open unit polydisk. -/
+def IsPolydiskZeroFree {σ : Type*} (P : MvPolynomial σ ℂ) : Prop :=
+  P ≠ 0 ∧ ∀ x : σ → ℂ, (∀ i, ‖x i‖ < 1) → eval x P ≠ 0
+
+namespace IsPolydiskZeroFree
+
+variable {σ : Type*}
+
+/-- A polydisk-zero-free polynomial is nonzero. -/
+theorem ne_zero {P : MvPolynomial σ ℂ} (h : IsPolydiskZeroFree P) : P ≠ 0 := h.1
+
+/-- Closure under multiplication: the product of two polydisk-zero-free polynomials
+is polydisk-zero-free. -/
+theorem mul {P Q : MvPolynomial σ ℂ}
+    (hP : IsPolydiskZeroFree P) (hQ : IsPolydiskZeroFree Q) :
+    IsPolydiskZeroFree (P * Q) := by
+  refine ⟨mul_ne_zero hP.ne_zero hQ.ne_zero, ?_⟩
+  intro x hx
+  have hP' : eval x P ≠ 0 := hP.2 x hx
+  have hQ' : eval x Q ≠ 0 := hQ.2 x hx
+  have : eval x P * eval x Q ≠ 0 := mul_ne_zero hP' hQ'
+  simpa [eval_mul] using this
+
+/-- Closure under scaling by a nonzero complex constant. -/
+theorem const_mul {P : MvPolynomial σ ℂ} (hP : IsPolydiskZeroFree P)
+    {c : ℂ} (hc : c ≠ 0) : IsPolydiskZeroFree (C c * P) := by
+  refine ⟨mul_ne_zero (by simpa [C_eq_zero] using hc) hP.ne_zero, ?_⟩
+  intro x hx
+  have hP' : eval x P ≠ 0 := hP.2 x hx
+  have : (c : ℂ) * eval x P ≠ 0 := mul_ne_zero hc hP'
+  simpa [eval_mul, eval_C] using this
+
+/-- Invariance under relabeling of variables by an injective map `e : σ → τ`. -/
+theorem rename {τ : Type*} {e : σ → τ} (he : Function.Injective e)
+    {P : MvPolynomial σ ℂ} (hP : IsPolydiskZeroFree P) :
+    IsPolydiskZeroFree (MvPolynomial.rename e P) := by
+  refine ⟨?_, ?_⟩
+  · have hiff : (MvPolynomial.rename e P = 0) ↔ P = 0 :=
+      (MvPolynomial.rename_eq_zero_iff_of_injective (R := ℂ) P he)
+    have hren : MvPolynomial.rename e P ≠ 0 :=
+      fun hzero => hP.ne_zero ((Iff.mp hiff) hzero)
+    exact hren
+  · intro y hy
+    set x : σ → ℂ := y ∘ e
+    have hx : ∀ i, ‖x i‖ < 1 := by
+      intro i; simpa [x, Function.comp] using hy (e i)
+    have : eval y (MvPolynomial.rename e P) = eval x P := by
+      simpa [x] using (MvPolynomial.eval_rename (k := e) (g := y) (p := P))
+    simpa [this] using hP.2 x hx
+
+end IsPolydiskZeroFree
+
+end MvPolynomial
