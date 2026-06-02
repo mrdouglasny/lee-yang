@@ -619,3 +619,131 @@ theorem applySingleAsanoContract_preserves_zero_free
   exact ⟨hne, hval⟩
 
 end MvPolynomial
+
+/-!
+## Iterated Asano contractions at a fixed index set
+
+For iteration across a list of edges, it is convenient to stay at a fixed
+index set `σ` rather than growing `σ ⊕ Unit` at each step. We do so by
+performing each single-edge contraction in-place: the freshly-created
+univariate variable is immediately reinterpreted as the existing variable
+`X u` for the designated vertex `u : σ`.
+
+This section provides:
+
+* `asanoContractInPlace` — single-edge contraction at fixed `σ`
+* `asanoContractInPlace_preserves_zero_free` — preservation on the polydisk
+* `iteratedAsano` — fold a list of `(vertex, bilinear)` steps to a product
+* `iteratedAsano_isPolydiskZeroFree` — preservation over the whole fold
+-/
+
+namespace MvPolynomial
+
+open Polynomial
+
+variable {σ : Type*}
+
+/-- Perform a single Asano contraction in-place at vertex `u : σ`.
+Starting from a multivariate bilinear with coefficients in `MvPolynomial σ ℂ`,
+contract it to a univariate, then interpret the univariate variable as `X u`.
+
+This stays within `MvPolynomial σ ℂ` instead of enlarging the index set. -/
+noncomputable def asanoContractInPlace (u : σ)
+    (b : Polynomial.Bilinear (MvPolynomial σ ℂ)) :
+    MvPolynomial σ ℂ :=
+  -- Implemented by contracting, embedding to `σ ⊕ Unit`, then renaming the
+  -- fresh slot back to `u`.
+  let f : (σ ⊕ Unit) → σ := fun s => Sum.elim id (fun _ => u) s
+  MvPolynomial.rename f (applySingleAsanoContract (σ := σ) b)
+
+/-- In-place single-edge Asano contraction preserves polydisk zero-freeness. -/
+theorem asanoContractInPlace_preserves_zero_free
+    (u : σ) (b : Polynomial.Bilinear (MvPolynomial σ ℂ))
+    (h : ∀ x : σ → ℂ, (∀ i, ‖x i‖ < 1) →
+      ∀ z w : ℂ, ‖z‖ < 1 → ‖w‖ < 1 →
+        eval x (Polynomial.Bilinear.eval b (MvPolynomial.C z) (MvPolynomial.C w)) ≠ 0) :
+    IsPolydiskZeroFree (asanoContractInPlace (σ := σ) u b) := by
+  classical
+  -- Zero-freeness at `σ ⊕ Unit` from the single-edge theorem.
+  have hSum : IsPolydiskZeroFree (applySingleAsanoContract (σ := σ) b) :=
+    applySingleAsanoContract_preserves_zero_free (σ := σ) b h
+  -- Show zero-freeness after merging the fresh slot into `u` by direct evaluation.
+  -- Build the evaluation predicate for all `x` with coordinates in the open polydisk.
+  have hval : ∀ x : σ → ℂ, (∀ i, ‖x i‖ < 1) →
+      eval x (asanoContractInPlace (σ := σ) u b) ≠ 0 := by
+    intro x hx
+    -- Extend `x` to `σ ⊕ Unit` by sending the fresh slot to `x u`.
+    let y : (σ ⊕ Unit) → ℂ := fun s => Sum.elim x (fun _ => x u) s
+    have hy : ∀ i, ‖y i‖ < 1 := by
+      intro i; cases i with
+      | inl i => simpa [y] using hx i
+      | inr _ => simpa [y] using hx u
+    -- Evaluate through the `rename` performed in `asanoContractInPlace`.
+    let f : (σ ⊕ Unit) → σ := fun s => Sum.elim id (fun _ => u) s
+    have hrename : eval x (asanoContractInPlace (σ := σ) u b)
+        = eval (x ∘ f) (applySingleAsanoContract (σ := σ) b) := by
+      -- `eval_rename` works for arbitrary `f`.
+      unfold asanoContractInPlace
+      simpa using
+        (MvPolynomial.eval_rename (k := f) (g := x)
+          (p := applySingleAsanoContract (σ := σ) b))
+    have hy_eq : y = x ∘ f := by
+      funext s; cases s with
+      | inl i => rfl
+      | inr _ => rfl
+    have : eval x (asanoContractInPlace (σ := σ) u b)
+        = eval y (applySingleAsanoContract (σ := σ) b) := by
+      simpa [hy_eq]
+        using hrename
+    -- Apply zero-freeness on `σ ⊕ Unit`.
+    have hz : eval y (applySingleAsanoContract (σ := σ) b) ≠ 0 :=
+      (hSum.2 y hy)
+    simpa [this]
+  -- Nonvanishing at the origin gives nonzeroness.
+  have hne : asanoContractInPlace (σ := σ) u b ≠ 0 := by
+    intro hzero
+    let x0 : σ → ℂ := fun _ => 0
+    have hx0 : ∀ i, ‖x0 i‖ < 1 := by intro i; simp [x0]
+    have := hval x0 hx0
+    simpa [hzero] using this
+  exact ⟨hne, hval⟩
+
+/-- Fold a list of `(vertex, bilinear)` steps into a product of in-place
+Asano contractions. This is a **pure product**; no graph structure is used. -/
+noncomputable def iteratedAsano
+    (steps : List (σ × Polynomial.Bilinear (MvPolynomial σ ℂ))) :
+    MvPolynomial σ ℂ :=
+  steps.foldr (fun s acc => asanoContractInPlace (σ := σ) s.1 s.2 * acc) 1
+
+/-- Iterated in-place Asano contractions preserve polydisk zero-freeness. -/
+theorem iteratedAsano_isPolydiskZeroFree
+    (steps : List (σ × Polynomial.Bilinear (MvPolynomial σ ℂ)))
+    (h : ∀ s ∈ steps, ∀ x : σ → ℂ, (∀ i, ‖x i‖ < 1) →
+      ∀ z w : ℂ, ‖z‖ < 1 → ‖w‖ < 1 →
+        eval x (Polynomial.Bilinear.eval s.2 (MvPolynomial.C z) (MvPolynomial.C w)) ≠ 0) :
+    IsPolydiskZeroFree (iteratedAsano (σ := σ) steps) := by
+  classical
+  -- Induct over the list of steps, using closure under multiplication.
+  induction steps with
+  | nil =>
+      -- Base: 1 is polydisk-zero-free.
+      refine ⟨?_, ?_⟩
+      · -- `1 ≠ 0` in `MvPolynomial σ ℂ`.
+        simp [iteratedAsano]
+      · intro x hx; simp [iteratedAsano]
+  | cons head tail ih =>
+      -- Show zero-freeness for the head factor, then multiply by the inductive tail.
+      have hhead : IsPolydiskZeroFree
+          (asanoContractInPlace (σ := σ) head.1 head.2) := by
+        refine asanoContractInPlace_preserves_zero_free (σ := σ) head.1 head.2 ?_
+        intro x hx z w hz hw
+        exact h ⟨head.1, head.2⟩ (by simp) x hx z w hz hw
+      have htail : IsPolydiskZeroFree (iteratedAsano (σ := σ) tail) := by
+        refine ih ?_
+        intro s hs x hx z w hz hw
+        exact h s (by simp [hs]) x hx z w hz hw
+      -- Combine via multiplicative closure.
+      simpa [iteratedAsano, List.foldr] using
+        (IsPolydiskZeroFree.mul (σ := σ) hhead htail)
+
+end MvPolynomial
