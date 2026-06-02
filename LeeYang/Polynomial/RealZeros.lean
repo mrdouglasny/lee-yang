@@ -7,6 +7,7 @@ import Mathlib.Algebra.Polynomial.Roots
 import Mathlib.Algebra.Polynomial.RingDivision
 import Mathlib.Algebra.Polynomial.Basic
 import Mathlib.Algebra.Polynomial.AlgebraMap
+import Mathlib.Algebra.Star.BigOperators
 import Mathlib.Analysis.Complex.Basic
 
 /-!
@@ -128,6 +129,30 @@ theorem const_mul {p : ℂ[X]} (hp : p.NewmanClass) {c : ℂ} (hc : c ≠ 0) :
   · exact absurd h hc
   · exact hp.re_eq_zero_of_isRoot h
 
+/-- **Closure under coefficient complex-conjugation.** If `p` is in the
+Newman class, so is `p.map (starRingEnd ℂ)`. Key identity:
+`(p.map conj).eval z = star (p.eval (star z))`. Then a root `z` of
+`p.map conj` gives that `star z` is a root of `p`, so `(star z).re = 0`,
+and since `(star z).re = z.re` (real part is invariant under conjugation),
+`z.re = 0`. -/
+theorem map_starRingEnd {p : ℂ[X]} (hp : p.NewmanClass) :
+    (p.map (starRingEnd ℂ)).NewmanClass := by
+  refine ⟨?_, fun z hz => ?_⟩
+  · -- Star ring end is injective (involution), so map preserves nonzero.
+    rw [Ne, Polynomial.map_eq_zero_iff (starRingEnd ℂ).injective]
+    exact hp.ne_zero
+  · -- Key identity: (p.map conj).eval z = conj (p.eval (conj z)).
+    have heval : (p.map (starRingEnd ℂ)).eval z = star (p.eval (star z)) := by
+      rw [Polynomial.eval_map, Polynomial.eval₂_eq_sum, Polynomial.eval_eq_sum,
+        Polynomial.sum_def, Polynomial.sum_def, star_sum]
+      refine Finset.sum_congr rfl ?_
+      intro i _
+      simp [star_mul, star_pow, mul_comm]
+    rw [IsRoot, heval, star_eq_zero] at hz
+    -- So star z is a root of p, hence (star z).re = 0, but (star z).re = z.re.
+    have h := hp.re_eq_zero_of_isRoot hz
+    rwa [Complex.star_def, Complex.conj_re] at h
+
 end NewmanClass
 
 /-! ## Real-zero polynomials (bridge to Newman class) -/
@@ -143,6 +168,39 @@ The Wronskian (Hermite-Kakeya / Heilmann-Lieb) characterization of
 this class is the classical workhorse of interlacing-roots theory. -/
 def RealZeros (p : ℝ[X]) : Prop :=
   p ≠ 0 ∧ ∀ z : ℂ, (p.map (algebraMap ℝ ℂ)).IsRoot z → z.im = 0
+
+namespace RealZeros
+
+/-- A real-zero polynomial is nonzero. -/
+theorem ne_zero {p : ℝ[X]} (hp : p.RealZeros) : p ≠ 0 := hp.1
+
+/-- A complex root of (the complexification of) a real-zero polynomial
+has imaginary part zero. -/
+theorem im_eq_zero_of_isRoot {p : ℝ[X]} (hp : p.RealZeros) {z : ℂ}
+    (hz : (p.map (algebraMap ℝ ℂ)).IsRoot z) : z.im = 0 := hp.2 z hz
+
+/-- **Closure under multiplication.** -/
+theorem mul {p q : ℝ[X]} (hp : p.RealZeros) (hq : q.RealZeros) :
+    (p * q).RealZeros := by
+  refine ⟨mul_ne_zero hp.ne_zero hq.ne_zero, fun z hz => ?_⟩
+  rw [Polynomial.map_mul] at hz
+  rw [IsRoot, eval_mul, mul_eq_zero] at hz
+  rcases hz with h | h
+  · exact hp.im_eq_zero_of_isRoot h
+  · exact hq.im_eq_zero_of_isRoot h
+
+/-- **Closure under scaling by a nonzero real constant.** -/
+theorem const_mul {p : ℝ[X]} (hp : p.RealZeros) {c : ℝ} (hc : c ≠ 0) :
+    (C c * p).RealZeros := by
+  refine ⟨mul_ne_zero (by simpa [C_eq_zero] using hc) hp.ne_zero, fun z hz => ?_⟩
+  rw [Polynomial.map_mul, Polynomial.map_C] at hz
+  rw [IsRoot, eval_mul, eval_C, mul_eq_zero] at hz
+  rcases hz with h | h
+  · -- h : algebraMap ℝ ℂ c = 0, but algebraMap is injective and c ≠ 0
+    exact absurd ((map_eq_zero (algebraMap ℝ ℂ)).mp h) hc
+  · exact hp.im_eq_zero_of_isRoot h
+
+end RealZeros
 
 /-! ## Lee-Yang circle (the original Lee-Yang theorem)
 
