@@ -3,4 +3,5 @@
 import LeeYang.Polynomial.RealZeros
 import LeeYang.Polynomial.Asano
 import LeeYang.Measure.Newman
+import LeeYang.Measure.NewmanPolynomial
 import LeeYang.Measure.GriffithsSimon
