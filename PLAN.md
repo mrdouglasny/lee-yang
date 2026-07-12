@@ -277,3 +277,68 @@ calibrated formalization heuristic. Remaining measure-side estimated
 4. Fill in the Lee-Yang multiplication closure as a smoke-test of the
    framework (it's the simplest non-trivial closure result).
 5. Decision point: continue, adjust scope, or rethink.
+
+---
+
+## Phase 1-M REVISED (2026-07-12): inequality-first measure side
+
+**Supersedes the `Measure/Newman.lean` + `Measure/GriffithsSimon.lean` designs above for the
+pphi2 consumer.** Full rationale + double-vet record (Gemini 3.1-pro; Codex GPT-5.5):
+`pphi2/planning/layer-a-lee-yang-scoping.md`. Headlines: (i) the pphi2 consumer is an
+inequality at a FIXED finite lattice, so **Hadamard factorization and Hurwitz's theorem are
+out of scope** — Newman's bound is proved at the finite-Ising/polynomial level and the
+*inequality* (not zero structure) passes through the Griffiths–Simon limit; (ii) ⚠ the pphi2
+target axiom was found **over-quantified** (Newman requires sitewise same-sign `f`; mixed
+signs have a verified 2-spin counterexample) — all statements below carry `0 ≤ f` and the
+signed case is recovered downstream by the `f₊/f₋` split.
+
+### `Measure/NewmanPolynomial.lean` (new; replaces the measure-level `IsLeeYang` route)
+
+Pinned statement shapes (constants vetted):
+
+1. `newmanCoshFactor_le` — ∀ `x : ℝ`, `θ : ℝ`, `cos θ ≠ 1`:
+   `(cosh x − cos θ)/(1 − cos θ) ≤ exp(x²/(2(1 − cos θ)))`.
+   Proof: even-Taylor coefficient comparison; per coefficient it reduces to
+   `(1−cos θ)^{n−1} ≤ (2n−1)!!`, which holds since `1−cos θ ≤ 2 ≤ (2n−1)!!^{1/(n−1)}`-wise
+   (`2^{n−1} ≤ (2n−1)!!`). Fully elementary; no complex analysis.
+2. `evenUnitCircleRoots_mgf_factorization` — for an even, finitely-supported random variable
+   `S` with values in `(1/q)·ℤ`, `|S| ≤ D`, whose fugacity polynomial
+   `Q(z) := Σ_s P(S=s)·z^{q(s+D)}` has all roots on the unit circle (the Lee–Yang input) and
+   `Q` real, `Q(1) = 1` normalized: pairing conjugate roots `e^{±iθⱼ}`,
+   `MGF_S(t) = ∏ⱼ (cosh(t/q) − cos θⱼ)/(1 − cos θⱼ)`, and
+   `Var(S) = Σⱼ (1/q²)/(1 − cos θⱼ)` (from `M(0)=1, M'(0)=0` and log-additivity).
+   (θⱼ = 0 excluded: `Q(1) = 1 > 0`.)
+3. `newman_mgf_le_gaussian` — compose 1+2: `MGF_S(t) ≤ exp(t²·Var(S)/2)` for all `t`.
+4. `newman_absMgf_le_two_exp` — evenness: `E e^{|S|} ≤ 2·MGF_S(1) ≤ 2·exp(Var(S)/2)`.
+
+### `Measure/IsingLeeYang.lean` (new; the A1 bridge — feeds deliverable 2's hypothesis)
+
+5. `isingPartition_isPolydiskZeroFree` — the multivariate field-variable partition function of
+   a finite ferromagnetic Ising system (single-spin polynomial per site, `iteratedAsano` over
+   the nonneg-weight edge list) is polydisk-zero-free. (The Polynomial/ engine is done; this
+   is assembly.)
+6. `diagonal_specialization_unitCircleRoots` — for integer weights `w_x ≥ 0` not all zero:
+   the one-variable specialization `P(z) := Z(z^{w_x})` has (i) no zeros in `|z| < 1`
+   (polydisk zero-freeness; `w_x = 0` sites give `z_x = 1`, which marginalizes to a smaller
+   ferromagnetic subsystem — vetted boundary case), (ii) real coefficients and the reciprocal
+   symmetry `z^{deg}·P(1/z) = P(z)` from evenness of the spin distribution, hence
+   (iii) **all zeros on `|z| = 1`**. This is deliverable 2's hypothesis for `S = Σ w_x σ_x`.
+7. Worked examples file (`examples/TwoSpin.lean`): one-spin (`cosh`), two-spin — pin the
+   fugacity↔field conventions BEFORE the general lemma (the historical sign-error entry
+   point), and include the mixed-sign 2-spin COUNTEREXAMPLE as a `#eval`/lemma documenting
+   why `0 ≤ w` is required.
+
+### `Measure/GriffithsSimon.lean` (unchanged scope, lighter target)
+
+8. GS approximation of `evenPolynomialWick c a P` by Asano-rescaled Ising blocks INSIDE the
+   full Gibbs measure (approximants = genuine finite Ising Gibbs measures), with:
+   MGF and variance convergence via uniform sub-Gaussian control (the analytically careful
+   step — Simon–Griffiths CMP 33 (1973); Simon *P(φ)₂* §VIII.3). NO Hurwitz, NO zero
+   tracking: only `MGF_n(t) ≤ exp(t²Var_n/2)` passes to the limit.
+9. Real (non-integer) weights by density: rational approximation of `f ≥ 0` at fixed lattice,
+   continuity of both sides (one limit, elementary).
+
+Consumer (pphi2 `AsymInteractingLeeYang.lean`, lives in pphi2): instantiate 5–8 for
+`interactingLatticeMeasureAsym` (ferromagnetic nearest-neighbor from `−Δ_a` off-diagonal
+signs; single-site Wick factor = `evenPolynomialWick (wickConstantAsym)`), delivering the
+**sign-restricted** corrected axiom; the `f₊/f₋` split lemma also lives in pphi2 (Layer C).
