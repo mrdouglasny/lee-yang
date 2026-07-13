@@ -1,60 +1,25 @@
 /-
 Copyright (c) 2026 Michael R. Douglas. All rights reserved.
 Released under Apache 2.0 license as described in the file LICENSE.
+Authors: Michael R. Douglas
+-/
 
-# Griffiths-Simon approximation
+import LeeYang.Measure.NewmanPolynomial
+import Mathlib.Topology.Order.OrderClosed
 
-Every continuous-spin **Lee-Yang measure** on `ℝ` of the form
+/-!
+# Griffiths-Simon MGF limit passage
 
-  `dν_{a,P}(φ) = Z_{a,P}^{-1} exp(-a² :P(φ):) dφ`
+This file provides the inequality-first Griffiths-Simon bridge.  The
+continuous-spin target is represented only by the MGF-level outputs of a
+Griffiths-Simon approximation: finite Ising approximant MGFs satisfying
+Newman's Gaussian bound, pointwise MGF convergence, and variance convergence.
 
-(with `P` an even-degree monic polynomial with positive leading
-coefficient, so the Wick-ordered density is positive in Simon's
-sense) arises as a weak limit of Asano-rescaled Ising spin measures
-(±1-valued, with shrinking spin variance).
-
-Each Ising approximant is manifestly Lee-Yang (the single-site Ising
-characteristic function is a polynomial in the fugacity whose only
-zero lies on the imaginary axis). Passing to the limit via Hurwitz's
-theorem (zero locations stable under locally uniform convergence on
-compacta) gives the continuous-spin Lee-Yang property.
-
-This is the bridge that lets `Measure/Newman.lean`'s MGF inequality
-apply to the single-site Wick measure underlying continuous-spin
-P(φ) field theories — i.e., it is the foundation of pphi2's
-Layer A discharge.
-
-## Main definitions (planned)
-
-**`evenPolynomialWick` takes an explicit variance parameter `c`** (per
-deep-think vet — pphi2 uses the Glimm-Jaffe `(a²)⁻¹` Wick normalization
-rather than a unit-variance baseline; hardcoding standard-normal
-variance would shove a brutal scaling transformation into the adapter).
-
-* `MeasureTheory.Measure.evenPolynomialWick c a P` — for a Wick-constant
-  `c > 0`, lattice spacing `a > 0`, and an even-monic polynomial
-  `P : ℝ → ℝ`, the measure
-  `dν_{c,a,P}(φ) = Z⁻¹ exp(-a² :P(φ):_c) dφ`, where `:P(φ):_c` is the
-  Wick-ordered polynomial at variance `c`. The `c` parameter is the
-  *site variance* the Wick ordering subtracts; it matches the pphi2
-  `wickConstantAsym Nt Ns a mass` directly without rescaling.
-
-## Main theorems (planned)
-
-* `MeasureTheory.Measure.evenPolynomialWick_isLeeYang` — the main
-  theorem: `evenPolynomialWick c a P` is in
-  `MeasureTheory.Measure.IsLeeYang` (as a 1D measure, trivially
-  multivariate-on-one-coordinate).
-* (intermediate) `MeasureTheory.Measure.ising_approximant_isLeeYang` —
-  each binary Asano-rescaled Ising measure (parameterized to match
-  variance `c`) is Lee-Yang.
-* (intermediate) `MeasureTheory.Measure.ising_approximant_weakConverges` —
-  the Asano-rescaled Ising measures converge weakly to
-  `evenPolynomialWick c a P`.
-* (intermediate, **risk flagged**) `MeasureTheory.Measure.hurwitz_limit_isLeeYang` —
-  weak convergence + each approximant in Lee-Yang ⟹ limit in Lee-Yang
-  (via Hurwitz's theorem on entire functions). **Mathlib's Hurwitz API
-  state needs a recon pass** before starting this file.
+The construction of a concrete Wick measure as a weak limit of
+Asano-rescaled Ising measures is deliberately deferred.  This module assumes
+those construction outputs as bundled hypotheses and proves that Newman's
+Gaussian MGF inequality passes to the limit.  No zero tracking or Hurwitz
+theorem is used here.
 
 ## References
 
@@ -64,18 +29,79 @@ variance would shove a brutal scaling transformation into the adapter).
   arbitrary spin*, J. Math. Phys. 10 (1969), 1559–1565.
 * G. S. Sylvester, *Continuous-spin Ising ferromagnets*,
   Ann. Phys. 102 (1976), 88–105.
-* J. Glimm and A. Jaffe, *Quantum Physics*, 2nd ed., Springer (1987),
-  Ch. 4.
-
-## Status
-
-**Stub.**
 -/
-
-import LeeYang.Measure.Newman
 
 namespace MeasureTheory.Measure
 
--- (definitions to be added)
+/-- Griffiths-Simon approximation data for a target real measure, at the MGF
+level.  The fields are the outputs a Griffiths-Simon construction provides: a
+sequence of approximant MGFs each satisfying Newman's Gaussian bound, converging
+pointwise to the target MGF, with converging variances. -/
+structure GriffithsSimonMGFData (mgf : ℝ → ℝ) (variance : ℝ) where
+  approxMgf : ℕ → ℝ → ℝ
+  approxVar : ℕ → ℝ
+  /-- Each approximant obeys Newman's bound, supplied in finite volume by
+  `newman_mgf_le_gaussian`. -/
+  approx_le : ∀ n t, approxMgf n t ≤ Real.exp (t ^ 2 * approxVar n / 2)
+  /-- Pointwise MGF convergence, supplied by the weak-limit construction. -/
+  mgf_tendsto : ∀ t,
+    Filter.Tendsto (fun n => approxMgf n t) Filter.atTop (nhds (mgf t))
+  /-- Variance convergence along the same approximants. -/
+  var_tendsto : Filter.Tendsto approxVar Filter.atTop (nhds variance)
+
+namespace GriffithsSimonMGFData
+
+/-- Package paired finite-Ising Newman data into the Griffiths-Simon MGF bundle.
+
+For each approximant, `PairedUnitCircleFactorization` discharges the
+`approx_le` field through `newman_mgf_le_gaussian`; the two convergence
+hypotheses are the remaining Griffiths-Simon limit inputs. -/
+noncomputable def of_paired
+    {mgf : ℝ → ℝ} {variance : ℝ}
+    (approxMgf : ℕ → ℝ → ℝ) (approxVar : ℕ → ℝ)
+    {pairCount : ℕ → ℕ} {scale : ℕ → ℕ+}
+    (paired : ∀ n,
+      PairedUnitCircleFactorization (pairCount n) (scale n)
+        (approxMgf n) (approxVar n))
+    (mgf_tendsto : ∀ t,
+      Filter.Tendsto (fun n => approxMgf n t) Filter.atTop (nhds (mgf t)))
+    (var_tendsto : Filter.Tendsto approxVar Filter.atTop (nhds variance)) :
+    GriffithsSimonMGFData mgf variance where
+  approxMgf := approxMgf
+  approxVar := approxVar
+  approx_le := fun n t => newman_mgf_le_gaussian (t := t) (paired n)
+  mgf_tendsto := mgf_tendsto
+  var_tendsto := var_tendsto
+
+end GriffithsSimonMGFData
+
+/-- Newman's Gaussian MGF bound passes through a Griffiths-Simon MGF limit. -/
+theorem newman_mgf_le_gaussian_of_griffithsSimon
+    {mgf : ℝ → ℝ} {variance : ℝ} (h : GriffithsSimonMGFData mgf variance) (t : ℝ) :
+    mgf t ≤ Real.exp (t ^ 2 * variance / 2) := by
+  refine le_of_tendsto_of_tendsto' (h.mgf_tendsto t) ?_ (fun n => h.approx_le n t)
+  have hcont : Continuous fun v : ℝ => Real.exp (t ^ 2 * v / 2) := by
+    fun_prop
+  exact (hcont.tendsto variance).comp h.var_tendsto
+
+/-- The `K = 2` absolute-MGF form consumed downstream by the continuous-spin
+application. -/
+theorem newman_absMgf_le_two_exp_of_griffithsSimon
+    {mgf absMgf : ℝ → ℝ} {variance : ℝ}
+    (h : GriffithsSimonMGFData mgf variance)
+    (hmgf_even : ∀ t, mgf (-t) = mgf t)
+    (habs : ∀ t, absMgf t ≤ mgf t + mgf (-t)) (t : ℝ) :
+    absMgf t ≤ 2 * Real.exp (t ^ 2 * variance / 2) := by
+  have ht : mgf t ≤ Real.exp (t ^ 2 * variance / 2) :=
+    newman_mgf_le_gaussian_of_griffithsSimon h t
+  have ht_from_neg : mgf t ≤ Real.exp (t ^ 2 * variance / 2) := by
+    simpa [hmgf_even t] using newman_mgf_le_gaussian_of_griffithsSimon h (-t)
+  have htwo : mgf t + mgf (-t) ≤ 2 * Real.exp (t ^ 2 * variance / 2) := by
+    rw [hmgf_even t, two_mul]
+    exact add_le_add ht ht_from_neg
+  exact (habs t).trans htwo
 
 end MeasureTheory.Measure
+
+#print axioms MeasureTheory.Measure.newman_mgf_le_gaussian_of_griffithsSimon
+#print axioms MeasureTheory.Measure.newman_absMgf_le_two_exp_of_griffithsSimon
