@@ -59,3 +59,31 @@ file is elementary real analysis + finite probability, **Mathlib-only imports**.
 - Commit message: "Measure/NewmanPolynomial: cosh-factor bound, unit-circle MGF
   factorization, Newman inequality (A2.1-A2.4)". Repo has NO git remote — commit locally only.
 - Report: which routes closed, any deferred piece, `#print axioms` on deliverables 3 and 4.
+
+---
+
+## REVIEW (coordinator, 2026-07-13) — ACCEPTED, two follow-ups queued
+
+Commit `4e85ba0` reviewed. Verdict: **faithful to the contract**, escape hatch used correctly.
+
+- `newmanCoshFactor_le` proved (calculus/log-derivative route — route freedom was granted);
+  deliverables 3–4 kernel-check to the bare trio ✓.
+- `PairedUnitCircleFactorization n q mgf variance` is exactly the intended bridge: paired
+  angles with `cos θ_k ≠ 1`, the MGF product formula, the variance sum. The abstract
+  `absMgf ≤ mgf t + mgf (−t)` hypothesis on deliverable 4 is the right decoupling (pointwise
+  `e^{|x|} ≤ e^x + e^{−x}` at the concrete probability level, dischargeable by the adapter
+  that owns the weights).
+
+**Follow-up A2.5 (the deferred pairing — standalone deliverable):** construct
+`PairedUnitCircleFactorization` from the concrete data: even finitely-supported weights
+`p : ℤ → ℝ≥0` (support ⊆ [−n, n], `p(−j) = p j`, `∑ p = 1`), fugacity polynomial
+`Q = ∑ p_j·X^{j+n}`, hypothesis all complex roots of `Q` on the unit circle ⟹ the paired
+angles exist (roots closed under conjugation from real coefficients; palindromy from
+evenness; `z = 1` excluded by `Q.eval 1 = 1`), and MGF/variance formulas hold. `Multiset ℂ`
+pairing combinatorics; Mathlib `Polynomial.roots` API.
+
+**Follow-up A1 (pphi2 Layer-A chain):** the Ising/polydisk side must PRODUCE the
+unit-circle-roots hypothesis of A2.5 (diagonal specialization of the polydisk-zero-free
+partition function; `w_x ≥ 0`; reciprocal symmetry) — deliverables 5–7 of PLAN.md
+§Phase 1-M. A2.5 + A1 together let the pphi2 adapter instantiate
+`PairedUnitCircleFactorization` and consume `newman_mgf_le_gaussian`/`newman_absMgf_le_two_exp`.
