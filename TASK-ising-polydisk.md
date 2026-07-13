@@ -46,3 +46,20 @@ Constraints: NO axioms, NO sorries (deliverable 3's `w i = 0` case may be deferr
 `0 < w i` hypothesis — report); `#print axioms` on 2 and 3 (expect bare trio). Commit
 "Measure: finite-Ising Lee-Yang via iterated Asano + diagonal unit-circle specialization
 (A1)", push to origin.
+
+---
+
+## REVIEW (coordinator, 2026-07-13) — ACCEPTED with one queued follow-up
+
+Commits `b612bf4` (A2.5) + `52b246c` (A1) reviewed: zero sorries/axioms; main theorems at the
+bare trio; the 1-edge bidisk nonvanishing landed as `isingEdgeBilinear_nonvanishing` feeding
+`iteratedAsano_isPolydiskZeroFree` exactly per the pinned route; `0 < w` v1 scope accepted.
+
+**Follow-up A1.5 (small):** `diagonal_unitCircleRoots` takes reciprocity (`hrecip : IsRoot z →
+IsRoot z⁻¹`) as a hypothesis. Discharge it for the CONCRETE Ising object: prove
+`isingDiagonal_reciprocal` — the diagonal specialization of `isingPartitionMv J edges` at
+weights `w` satisfies the reciprocity, via the spin-flip involution (σ ↦ −σ ⟺ z_x ↦ 1/z_x up
+to the palindromic monomial factor; algebraically: `z^{deg}·Q(1/z) = Q(z)` from the evenness
+of the Ising weights under global flip). Then state the composed corollary
+`isingDiagonal_leeYangCircle` (no reciprocity hypothesis). Also verify `Examples/TwoSpin.lean`
+contains the mixed-sign counterexample documentation as tasked (spot-check pending).
