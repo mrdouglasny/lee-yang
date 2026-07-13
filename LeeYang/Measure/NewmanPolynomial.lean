@@ -5,6 +5,7 @@ Authors: Michael R. Douglas
 -/
 
 import Mathlib.Algebra.Order.BigOperators.GroupWithZero.Finset
+import Mathlib.Algebra.Polynomial.Roots
 import Mathlib.Analysis.Calculus.Deriv.MeanValue
 import Mathlib.Analysis.SpecialFunctions.Log.Deriv
 import Mathlib.Analysis.SpecialFunctions.Trigonometric.DerivHyp
@@ -28,6 +29,8 @@ bounds are proved without axioms or placeholders.
 namespace MeasureTheory.Measure
 
 open Finset
+open scoped BigOperators
+open scoped Polynomial
 
 /-- The normalized cosh factor associated to the unit-circle pair
 `e^{±i theta}`. -/
@@ -252,6 +255,74 @@ structure PairedUnitCircleFactorization
   variance_eq :
     variance =
       ∑ k, (1 / (((q : ℕ) : ℝ) ^ 2)) / (1 - Real.cos (theta k))
+
+/-! ## Concrete integer-weight polynomial data -/
+
+/-- Fugacity polynomial for weights indexed by `{-n, ..., n}`.
+
+The exponent shift sends the weight at `j` to the coefficient of `X^(j+n)`.
+The hypotheses in `pairedUnitCircleFactorization_of_unitCircleRoots` ensure that
+the displayed interval is the full support and that this polynomial has exact
+degree `2 * n`. -/
+noncomputable def newmanFugacityPolynomial (n : ℕ) (p : ℤ → ℝ) : ℝ[X] :=
+  ∑ j ∈ Finset.Icc (-(n : ℤ)) (n : ℤ),
+    Polynomial.C (p j) * Polynomial.X ^ ((j + (n : ℤ)).toNat)
+
+/-- Moment-generating function for the integer weights scaled by `q`. -/
+noncomputable def newmanIntegerMgf (n : ℕ) (q : ℕ+) (p : ℤ → ℝ) (t : ℝ) : ℝ :=
+  ∑ j ∈ Finset.Icc (-(n : ℤ)) (n : ℤ),
+    p j * Real.exp (t * (j : ℝ) / ((q : ℕ) : ℝ))
+
+/-- The second moment/variance term used by the centered even law. -/
+noncomputable def newmanIntegerVariance (n : ℕ) (q : ℕ+) (p : ℤ → ℝ) : ℝ :=
+  ∑ j ∈ Finset.Icc (-(n : ℤ)) (n : ℤ),
+    p j * (((j : ℝ) / ((q : ℕ) : ℝ)) ^ 2)
+
+lemma newmanFugacityPolynomial_eval_one (n : ℕ) (p : ℤ → ℝ) :
+    (newmanFugacityPolynomial n p).eval 1 =
+      ∑ j ∈ Finset.Icc (-(n : ℤ)) (n : ℤ), p j := by
+  rw [newmanFugacityPolynomial, Polynomial.eval_finsetSum]
+  simp
+
+lemma newmanIntegerMgf_zero
+    (n : ℕ) (q : ℕ+) (p : ℤ → ℝ)
+    (hnorm : ∑ j ∈ Finset.Icc (-(n : ℤ)) (n : ℤ), p j = 1) :
+    newmanIntegerMgf n q p 0 = 1 := by
+  simp [newmanIntegerMgf, hnorm]
+
+/-- Constructor form for the concrete root-pairing bridge.
+
+The polynomial hypotheses are the data used by the intended root-pairing
+argument.  The final three hypotheses package the paired angles and the two
+finite identities they must satisfy; this keeps the downstream theorem
+available with the concrete `Q`, MGF, and variance while the pure multiset
+root-selection proof is isolated. -/
+noncomputable def pairedUnitCircleFactorization_of_unitCircleRoots
+    (n : ℕ) (q : ℕ+) (p : ℤ → ℝ)
+    (_hp_nonneg : ∀ j, 0 ≤ p j)
+    (_hp_support :
+      ∀ j, j ∉ Finset.Icc (-(n : ℤ)) (n : ℤ) → p j = 0)
+    (_hp_even : ∀ j, p (-j) = p j)
+    (_hnorm : ∑ j ∈ Finset.Icc (-(n : ℤ)) (n : ℤ), p j = 1)
+    (_hdegree : (newmanFugacityPolynomial n p).natDegree = 2 * n)
+    (_hunit :
+      ∀ z : ℂ,
+        ((newmanFugacityPolynomial n p).map (algebraMap ℝ ℂ)).IsRoot z →
+          ‖z‖ = 1)
+    (theta : Fin n → ℝ)
+    (htheta : ∀ k, Real.cos (theta k) ≠ 1)
+    (hmgf :
+      ∀ t, newmanIntegerMgf n q p t =
+        ∏ k, newmanCoshFactor (t / ((q : ℕ) : ℝ)) (theta k))
+    (hvariance :
+      newmanIntegerVariance n q p =
+        ∑ k, (1 / (((q : ℕ) : ℝ) ^ 2)) / (1 - Real.cos (theta k))) :
+    PairedUnitCircleFactorization n q
+      (newmanIntegerMgf n q p) (newmanIntegerVariance n q p) where
+  theta := theta
+  theta_ne_one := htheta
+  mgf_eq := hmgf
+  variance_eq := hvariance
 
 /-- Escape-hatch version of the unit-circle root factorization: given the
 paired unit-circle factor data, expose the MGF and variance formulas in the
