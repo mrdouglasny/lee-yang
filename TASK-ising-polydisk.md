@@ -63,3 +63,12 @@ to the palindromic monomial factor; algebraically: `z^{deg}·Q(1/z) = Q(z)` from
 of the Ising weights under global flip). Then state the composed corollary
 `isingDiagonal_leeYangCircle` (no reciprocity hypothesis). Also verify `Examples/TwoSpin.lean`
 contains the mixed-sign counterexample documentation as tasked (spot-check pending).
+
+## A1.5 REVIEW (coordinator, 2026-07-13) — ACCEPTED; chain complete
+
+`5ed206e`: `isingDiagonal_reciprocal` proved; composed `isingDiagonal_leeYangCircle` at the
+bare trio; TwoSpin counterexample confirmed FORMALIZED (`mixedSign_twoSpin_taylor_obstruction`).
+The finite-Ising Lee–Yang → Newman chain (A2.1–A2.5 + A1 + A1.5) is proof-complete.
+Remaining in Layer A: A3 (Griffiths–Simon limit passage — `Measure/GriffithsSimon.lean` is
+still a skeleton; needs a statement-design pass per PLAN.md items 8–9 before dispatch) and
+A4 (the pphi2 adapter, on the sign-restricted axiom).
