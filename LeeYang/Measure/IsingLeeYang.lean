@@ -7,6 +7,7 @@ Authors: Michael R. Douglas
 import LeeYang.Polynomial.Asano
 import Mathlib.Algebra.MvPolynomial.Polynomial
 import Mathlib.Analysis.SpecialFunctions.Exp
+import Mathlib.Tactic.FieldSimp
 import Mathlib.Tactic.LinearCombination
 import Mathlib.Tactic.Linarith
 import Mathlib.Tactic.NormNum
@@ -264,6 +265,89 @@ theorem isingPartitionMv_diagonal_isOpenUnitDiskZeroFree {σ : Type*}
   diagonalSpecialization_isOpenUnitDiskZeroFree
     (isingPartitionMv_isPolydiskZeroFree (σ := σ) J edges hJ) hwpos
 
+private def isingDiagonalDegree {σ : Type*} (w : σ → ℕ) : List (σ × σ) → ℕ
+  | [] => 0
+  | e :: edges => w e.1 + w e.2 + isingDiagonalDegree w edges
+
+private theorem diagonalSpecialization_mul {σ : Type*} (w : σ → ℕ)
+    (P Q : MvPolynomial σ ℂ) :
+    diagonalSpecialization w (P * Q) = diagonalSpecialization w P * diagonalSpecialization w Q := by
+  simp [diagonalSpecialization]
+
+private theorem isingPartitionMv_cons {σ : Type*} (J : σ → σ → ℝ) (e : σ × σ)
+    (edges : List (σ × σ)) :
+    isingPartitionMv (σ := σ) J (e :: edges) =
+      isingEdgeFactor e.1 e.2 (J e.1 e.2) * isingPartitionMv (σ := σ) J edges := by
+  simp [isingPartitionMv, isingSteps, MvPolynomial.iteratedAsano,
+    asanoContractInPlace_isingEdgeBilinear]
+
+private theorem diagonalSpecialization_isingEdgeFactor_eval_inv {σ : Type*}
+    (w : σ → ℕ) (u v : σ) (J : ℝ) {z : ℂ} (hz : z ≠ 0) :
+    (diagonalSpecialization w (isingEdgeFactor u v J)).eval z⁻¹ =
+      (z ^ (w u + w v))⁻¹ *
+        (diagonalSpecialization w (isingEdgeFactor u v J)).eval z := by
+  rw [diagonalSpecialization_eval, diagonalSpecialization_eval]
+  simp only [isingEdgeFactor, MvPolynomial.eval_C, MvPolynomial.eval_X,
+    map_add, map_mul, pow_add, inv_pow]
+  field_simp [hz]
+  ring
+
+private theorem isingPartitionMv_diagonal_eval_inv {σ : Type*}
+    (J : σ → σ → ℝ) (edges : List (σ × σ)) (w : σ → ℕ) {z : ℂ} (hz : z ≠ 0) :
+    (diagonalSpecialization w (isingPartitionMv (σ := σ) J edges)).eval z⁻¹ =
+      (z ^ isingDiagonalDegree w edges)⁻¹ *
+        (diagonalSpecialization w (isingPartitionMv (σ := σ) J edges)).eval z := by
+  induction edges with
+  | nil =>
+      simp [isingPartitionMv, isingSteps, MvPolynomial.iteratedAsano, isingDiagonalDegree]
+  | cons e edges ih =>
+      rw [isingPartitionMv_cons]
+      rw [diagonalSpecialization_mul]
+      simp only [Polynomial.eval_mul]
+      rw [diagonalSpecialization_isingEdgeFactor_eval_inv (w := w) (u := e.1) (v := e.2)
+        (J := J e.1 e.2) hz, ih]
+      simp [isingDiagonalDegree, pow_add, mul_assoc, mul_left_comm, mul_comm]
+
+private theorem diagonalSpecialization_isingEdgeFactor_eval_zero {σ : Type*}
+    (w : σ → ℕ) (hwpos : ∀ i, 0 < w i) (u v : σ) (J : ℝ) :
+    (diagonalSpecialization w (isingEdgeFactor u v J)).eval 0 =
+      ((Real.exp J : ℝ) : ℂ) := by
+  rw [diagonalSpecialization_eval]
+  simp [isingEdgeFactor, Nat.ne_of_gt (hwpos u), Nat.ne_of_gt (hwpos v)]
+
+private theorem diagonalSpecialization_isingEdgeFactor_eval_zero_ne_zero {σ : Type*}
+    (w : σ → ℕ) (hwpos : ∀ i, 0 < w i) (u v : σ) (J : ℝ) :
+    (diagonalSpecialization w (isingEdgeFactor u v J)).eval 0 ≠ 0 := by
+  rw [diagonalSpecialization_isingEdgeFactor_eval_zero (w := w) hwpos]
+  exact_mod_cast Real.exp_ne_zero J
+
+private theorem isingPartitionMv_diagonal_eval_zero_ne_zero {σ : Type*}
+    (J : σ → σ → ℝ) (edges : List (σ × σ)) (w : σ → ℕ) (hwpos : ∀ i, 0 < w i) :
+    (diagonalSpecialization w (isingPartitionMv (σ := σ) J edges)).eval 0 ≠ 0 := by
+  induction edges with
+  | nil =>
+      simp [isingPartitionMv, isingSteps, MvPolynomial.iteratedAsano, diagonalSpecialization]
+  | cons e edges ih =>
+      rw [isingPartitionMv_cons, diagonalSpecialization_mul, Polynomial.eval_mul]
+      exact mul_ne_zero
+        (diagonalSpecialization_isingEdgeFactor_eval_zero_ne_zero (w := w) hwpos e.1 e.2
+          (J e.1 e.2)) ih
+
+/-- Spin-flip reciprocity for the concrete diagonal Ising specialization. -/
+theorem isingDiagonal_reciprocal {σ : Type*}
+    (J : σ → σ → ℝ) (edges : List (σ × σ)) {w : σ → ℕ} (hwpos : ∀ i, 0 < w i) :
+    ∀ z : ℂ,
+      (diagonalSpecialization w (isingPartitionMv (σ := σ) J edges)).IsRoot z →
+        (diagonalSpecialization w (isingPartitionMv (σ := σ) J edges)).IsRoot z⁻¹ := by
+  intro z hzroot
+  by_cases hz0 : z = 0
+  · rw [hz0, Polynomial.IsRoot] at hzroot
+    exact (isingPartitionMv_diagonal_eval_zero_ne_zero (J := J) (edges := edges) (w := w)
+      hwpos hzroot).elim
+  · rw [Polynomial.IsRoot] at hzroot ⊢
+    rw [isingPartitionMv_diagonal_eval_inv (J := J) (edges := edges) (w := w) hz0]
+    simp [hzroot]
+
 /-- Open-disk exclusion plus reciprocal closure of roots forces unit-circle roots. -/
 theorem diagonal_unitCircleRoots {σ : Type*} {w : σ → ℕ} {P : MvPolynomial σ ℂ}
     (hP : MvPolynomial.IsPolydiskZeroFree P) (hwpos : ∀ i, 0 < w i)
@@ -294,9 +378,20 @@ theorem diagonal_unitCircleRoots {σ : Type*} {w : σ → ℕ} {P : MvPolynomial
   · have hle : ‖z‖ ≤ 1 := le_of_not_gt hgt
     exact le_antisymm hle hge
 
+/-- Concrete ferromagnetic Ising diagonal specializations have all roots on the unit circle. -/
+theorem isingDiagonal_leeYangCircle {σ : Type*}
+    (J : σ → σ → ℝ) (edges : List (σ × σ)) {w : σ → ℕ}
+    (hJ : ∀ e ∈ edges, 0 ≤ J e.1 e.2) (hwpos : ∀ i, 0 < w i) :
+    (diagonalSpecialization w (isingPartitionMv (σ := σ) J edges)).LeeYangCircle :=
+  diagonal_unitCircleRoots
+    (P := isingPartitionMv (σ := σ) J edges)
+    (isingPartitionMv_isPolydiskZeroFree (σ := σ) J edges hJ) hwpos
+    (isingDiagonal_reciprocal (σ := σ) J edges hwpos)
+
 end Ising
 
 end LeeYang
 
 #print axioms LeeYang.Ising.isingPartitionMv_isPolydiskZeroFree
 #print axioms LeeYang.Ising.diagonal_unitCircleRoots
+#print axioms LeeYang.Ising.isingDiagonal_leeYangCircle
