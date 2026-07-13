@@ -94,3 +94,20 @@ provides the limit-passage bridge). `#print axioms` on deliverables 2 and 4 (exp
 Commit "Measure/GriffithsSimon: inequality-first limit-passage bridge (A3 core; GS construction
 deferred as bundle inputs)", push to origin. Report: which deliverables closed, footprints,
 whether the optional stretch was attempted.
+
+---
+
+## REVIEW (coordinator, 2026-07-14) — ACCEPTED (deliverables 1–4)
+
+Commit `a999856`. Verified: `of_paired` discharges `approx_le` via `newman_mgf_le_gaussian`
+(non-vacuous — the finite-Ising producer feeds the bundle); the limit-passage theorem is a real
+`le_of_tendsto_of_tendsto'` + `exp` continuity; the K=2 form is correct. 0 sorries/axioms; bare
+trio on deliverables 2 & 4. The Layer-A **limit-passage bridge is proof-complete**.
+
+**What remains for full A3 (deferred, research-level — NOT Codex-tractable):** the Griffiths–
+Simon *construction* — proving a concrete `evenPolynomialWick c a P` measure is a weak limit of
+Asano-rescaled Ising measures satisfying the bundle's two `tendsto` hypotheses (Simon P(φ)₂
+§VIII; Sylvester 1976; uniform sub-Gaussian control). This is the heavy measure theory; it
+enters the bridge only as typed inputs. The optional weak-convergence/uniform-integrability
+stretch (deriving `mgf_tendsto` from weak convergence) was not attempted and is the natural
+next sub-step toward it.
